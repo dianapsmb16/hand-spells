@@ -17,6 +17,9 @@ label{display:block;margin:8px 0}
 #gate{position:fixed;inset:0;background:#1b1530;display:grid;place-content:center;padding:24px;z-index:2}
 #gate>div{max-width:420px}
 #status{min-height:3em;color:#9fe8ff}
+#full{position:absolute;top:8px;right:8px;opacity:.8}
+#stage.max{position:fixed;inset:0;z-index:1;border:0;background:#000}
+#stage.max canvas{width:100%;height:100%;object-fit:contain}
 </style>
 </head>
 <body>
@@ -31,7 +34,7 @@ label{display:block;margin:8px 0}
   <p id="gateMsg"></p>
 </div></div>
 
-<div id="stage"><canvas id="view" width="640" height="480"></canvas></div>
+<div id="stage"><canvas id="view" width="640" height="480"></canvas><button id="full">Fullscreen</button></div>
 <aside>
   <h1>Spellbook</h1>
   <p>Girl spells: hold crossed fingers until the ring fills, then hold the second sign. Horns alone casts Tusks.</p>
@@ -93,7 +96,20 @@ $("enter").onclick=async()=>{
 };
 
 $("clear").onclick=()=>{result=null;say("")};
-
+  
+function setMax(on){
+  $("stage").classList.toggle("max",on);
+  $("full").textContent=on?"Exit fullscreen":"Fullscreen";
+}
+$("full").onclick=()=>{
+  const on=!$("stage").classList.contains("max");
+  setMax(on);
+  if(on) $("stage").requestFullscreen?.().catch(()=>{});
+  else if(document.fullscreenElement) document.exitFullscreen();
+};
+// Keeps the button right when you leave with Esc
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)setMax(false)});
+  
 // Names the sign made by one hand, or null
 function handSign(h){
   const a=view.width/view.height;
