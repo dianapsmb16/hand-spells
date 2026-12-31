@@ -9,7 +9,7 @@ const SPELLS = {
   
   Give her a ditzy expression, with the mouth hanging open a bit.
   Ensure the character has a C cup or bigger bust.`,
-  mtf:`Make the person into a woman that they look like. Add a tiny bit of surprise to their expression. Add large breasts, and strain the shirt`,
+  mtf:`Make the person into a woman that they look like. Add a tiny bit of surprise to their expression. Add large breasts, and strain the shirt. Give them long hair. Remove any facial hair.`,
   ftm:`Make the person into a man that they look like. Add a tiny bit of surprise to their expression.`,
   tusks: `Add tusks to this person's mouth.`
 };
