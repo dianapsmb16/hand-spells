@@ -34,7 +34,7 @@ label{display:block;margin:8px 0}
 <div id="stage"><canvas id="view" width="640" height="480"></canvas></div>
 <aside>
   <h1>Spellbook</h1>
-  <p>Hold a peace sign, horns or crossed fingers until the ring fills.</p>
+  <p>Girl spells: hold crossed fingers until the ring fills, then hold the second sign. Horns alone casts Tusks.</p>
   <label>Spell<br><select id="spell">
     <option value="frost">Frost</option>
     <option value="stone">Stone</option>
@@ -42,6 +42,11 @@ label{display:block;margin:8px 0}
     <option value="bimbo">Blonde Babe</option>
     <option value="tusks">Tusks</option>
     <option value="mtf">Gender Swap</option>
+    <option value="goth">Goth</option>
+    <option value="witch">Witch</option>
+    <option value="bunny">Bunny Girl</option>
+    <option value="catgirl">Cat Girl</option>
+    <option value="cowgirl">Cowgirl</option>
   </select></label>
   <label><input type="checkbox" id="fake" checked> Practice mode (free, nothing is sent)</label>
   <label><input type="checkbox" id="debug"> Show hand tracking</label>
@@ -55,12 +60,14 @@ import {FilesetResolver,HandLandmarker} from "https://cdn.jsdelivr.net/npm/@medi
 const WORKER_URL="https://hand-spells.dianapsmb16.workers.dev/";
 // Off for testing. Set to true before anyone else plays.
 const AGE_GATE=false;
-const HOLD=800, COOLDOWN=5000;
+const HOLD=800, COOLDOWN=5000, WINDOW=5000;
+// Second sign after crossed fingers -> spell
+const GIRL={crossed:"mtf", peace:"bimbo", horns:"goth", heart:"witch", twoPeace:"bunny", paw:"catgirl", hornsDown:"cowgirl"};
 const $=id=>document.getElementById(id);
 const view=$("view"), ctx=view.getContext("2d");
 const video=document.createElement("video");
 video.playsInline=true; video.muted=true;
-let tracker, held=0, heldSign=null, casting=false, readyAt=0, result=null, revealAt=0, fizzleAt=0;
+let tracker, held=0, heldSign=null, armedUntil=0, released=0, casting=false, readyAt=0, result=null, revealAt=0, fizzleAt=0;
 const say=t=>$("status").textContent=t;
 
 $("age").hidden=!AGE_GATE;
@@ -87,20 +94,35 @@ $("enter").onclick=async()=>{
 
 $("clear").onclick=()=>{result=null;say("")};
 
-// Returns the spell for a hand sign, or null
-function signOf(h){
+// Names the sign made by one hand, or null
+function handSign(h){
   const a=view.width/view.height;
-  const d=(i,j=0)=>Math.hypot((h[i].x-h[j].x)*a,h[i].y-h[j].y);
+  const d=i=>Math.hypot((h[i].x-h[0].x)*a,h[i].y-h[0].y);
   const up=i=>d(i)>d(i-2)*1.1, down=i=>d(i)<d(i-2)*1.05;
-  if(up(8)&&up(20)&&down(12)&&down(16)) return "tusks";
+  if(up(8)&&up(20)&&down(12)&&down(16))
+    return h[8].y>h[0].y&&h[20].y>h[0].y ? "hornsDown" : "horns";
   if(up(8)&&up(12)&&down(16)&&down(20)){
     // Fingertip order compared with knuckle order, to spot a crossover
     const ux=(h[9].x-h[5].x)*a, uy=h[9].y-h[5].y;
     const spread=((h[12].x-h[8].x)*a*ux+(h[12].y-h[8].y)*uy)/(ux*ux+uy*uy);
-    if(spread<0.2) return "mtf";
-    if(spread>0.9) return "bimbo";
+    if(spread<0.2) return "crossed";
+    if(spread>0.9) return "peace";
   }
+  if([8,12,16,20].every(i=>!up(i))) return "paw";
   return null;
+}
+
+// Two-hand signs take priority over one-hand signs
+function readSign(hands){
+  const signs=hands.map(handSign);
+  if(hands.length===2){
+    const [p,q]=hands, a=view.width/view.height;
+    const gap=(m,i,n,j)=>Math.hypot((m[i].x-n[j].x)*a,m[i].y-n[j].y);
+    const near=gap(p,0,p,9)*0.8;
+    if(gap(p,4,q,4)<near && gap(p,8,q,8)<near && p[8].y<p[4].y && q[8].y<q[4].y) return "heart";
+    if(signs[0]==="peace" && signs[1]==="peace") return "twoPeace";
+  }
+  return ["crossed","peace","horns","hornsDown","paw"].find(n=>signs.includes(n))||null;
 }
 
 function mirrored(target){
@@ -153,10 +175,19 @@ function frame(now){
   const w=view.width,h=view.height,cx=w/2,cy=h/2;
   mirrored(ctx);
   const hands=tracker.detectForVideo(video,now).landmarks;
-  const sign=hands.map(signOf).find(Boolean), posing=!!sign;
+  const sign=readSign(hands), armed=armedUntil>0;
   if(sign!==heldSign){held=0;heldSign=sign}
+  // Crossed fingers must be let go before they count a second time
+  if(sign==="crossed") released=released>=250?released:0; else released+=dt;
+  const spell=armed ? (sign==="crossed"&&released<250?null:GIRL[sign]) : (sign==="horns"?"tusks":null);
+  const posing=!!spell || (!armed&&sign==="crossed");
   if(posing&&!casting&&now>readyAt) held+=dt; else held=0;
-  if(held>=HOLD){held=0;$("spell").value=sign;cast()}
+  if(held>=HOLD){
+    held=0;
+    if(spell){armedUntil=0;$("spell").value=spell;cast()}
+    else{armedUntil=now+WINDOW;released=0;say("Crossed! Now show the second sign.")}
+  }
+  if(armed&&!held&&now>armedUntil){armedUntil=0;say("The sequence faded.")}
 
   if(result){
     if(under) ctx.drawImage(under,0,0,w,h);
@@ -173,6 +204,7 @@ function frame(now){
     ctx.fillStyle=`rgba(170,170,180,${1-t})`;
     for(let i=0;i<14;i++){ctx.beginPath();ctx.arc(cx+Math.sin(i*7)*90,cy+Math.cos(i*5)*40-t*100,10+t*20,0,7);ctx.fill()}
   }
+  if(armedUntil) ring(cx,h-50,40,4,"#ff9ad5");
   if(held) ring(cx,h-50,30,8,"#ffd76a",held/HOLD*6.283);
   if($("debug").checked) for(const hand of hands) for(const p of hand){
     ctx.fillStyle=posing?"#7dff9a":"#ff9ad5"; ctx.fillRect((1-p.x)*w-3,p.y*h-3,6,6);
