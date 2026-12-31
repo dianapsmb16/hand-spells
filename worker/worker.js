@@ -2,9 +2,16 @@ const SPELLS = {
   frost: "Add frost and drifting snow around the person, with cool blue magical light.",
   stone: "Make the person look like a weathered stone statue, including their clothes.",
   watercolor: "Repaint the whole photo as a soft storybook watercolor.",
-  bimbo: "Turn this into a female portrait. Try to accentuise the feminine features of the new portrait. Adjust bodily figure to fit excessive feminine features. Try to keep as many recognizeable facial features as possible across versions. Keep the background. Generate with wavy blonde locks, pink/white sorority style clothing, and pink makeup. Give the resulting image a distant, ditzy expression, with the mouth hanging open a bit. If in view, ensure the character has a C-G cup bust."
+  bimbo: `Make this person into a sorority girl. Elevate feminine features of the new girl portrait.
+  
+  Try to keep as many recognizeable facial features as possible across versions.
+  Keep the background. Generate with wavy blonde locks, pink/white sorority style clothing, and pink makeup.
+  
+  Give the resulting image a distant, ditzy expression, with the mouth hanging open a bit.
+  Ensure the character has a C-G cup bust.`,
+  tusks: `Add tusks to this person's mouth.`
 };
-const RULES = "Keep the same face and pose.";
+const RULES = "Keep the same general pose.";
 // Pages allowed to call this Worker. Add your hosted game's origin here.
 const ORIGINS = ["http://localhost:8000","https://dianapsmb16.github.io","https://dianapsmb16.github.io/hand-spells"];
 
