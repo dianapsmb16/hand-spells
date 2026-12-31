@@ -9,7 +9,8 @@ const SPELLS = {
   
   Give her a ditzy expression, with the mouth hanging open a bit.
   Ensure the character has a C cup or bigger bust.`,
-  gender:`Make the person their alternate gender. Add a tiny bit of surprise to their expression. Add breasts if originally male.`,
+  mtf:`Make the person into a woman that they look like. Add a tiny bit of surprise to their expression. Add large breasts, and strain the shirt`,
+  ftm:`Make the person into a man that they look like. Add a tiny bit of surprise to their expression.`,
   tusks: `Add tusks to this person's mouth.`
 };
 const RULES = "Keep the same general pose.";
