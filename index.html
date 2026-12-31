@@ -95,7 +95,7 @@ el.onpointerup=e=>{
   const hit=ray.intersectObjects(scene.children)[0];
   if(!hit||hit.object.parent!==vanity) return;
   if(hit.distance>3) return void(hint.textContent="Step closer to the vanity.");
-  keys.clear(); mirror.src="index.html"; dialog.showModal();
+  keys.clear(); mirror.src="vanity.html"; dialog.showModal();
 };
 
 function resize(){
