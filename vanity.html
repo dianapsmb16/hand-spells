@@ -37,6 +37,16 @@ body{display:grid;grid-template-columns:1fr auto 1fr;align-items:start}
 aside{grid-column:3;max-width:220px}
 #stage.max ~ aside #full{position:fixed;top:8px;left:8px;z-index:3;opacity:.8}
 @media(max-width:820px){body{grid-template-columns:1fr}#stage:not(.max){grid-column:1;width:min(100%,calc(100vh - 40px));justify-self:center}aside{grid-column:1;max-width:none}}
+/* Room palette: plum walls, wood, gold and parchment */
+body,#gate{background:#1b1530;color:#f4e4bc;font-family:"IM Fell English",Georgia,serif;font-size:18px}
+aside,#gate>div{background:#3d3163;border:2px solid #d4a94f;border-radius:10px;padding:16px}
+h1{color:#d4a94f}
+button,input{font-family:inherit;background:#4a1f16;color:#f4e4bc;border:2px solid #d4a94f;border-radius:6px}
+button{cursor:pointer}
+input[type=checkbox]{accent-color:#d4a94f}
+#status{color:#ffd76a}
+#stage:not(.max){box-shadow:0 0 0 4px #7a4a26,0 0 40px #ffc46b55}
+.page dd.hidden-sign{filter:blur(6px);user-select:none}
 </style>
 </head>
 <body>
@@ -58,14 +68,14 @@ aside{grid-column:3;max-width:220px}
   <section class="page"><h2>Maiden Magics</h2><p>Cross your fingers until the ring fills, then:</p><dl>
     <dt>Gender Swap</dt><dd>Cross your fingers once more</dd>
     <dt>Blonde Babe</dt><dd>Sign of peace</dd>
-    <dt>Goth</dt><dd>Horns raised high</dd>
+    <dt>Goth</dt><dd>Rock on</dd>
     <dt>Witch</dt><dd>A heart made with both hands</dd>
     <dt>Bunny Girl</dt><dd>Peace signs with both hands</dd>
     <dt>Cat Girl</dt><dd>A paw, all fingers bent</dd>
     <dt>Cowgirl</dt><dd>Horns pointed down</dd>
   </dl></section>
   <section class="page" hidden><h2>Beastly Arts</h2><dl>
-    <dt>Tusks</dt><dd>Horns raised high, with no other sign before</dd>
+    <dt>Tusks</dt><dd class="hidden-sign" data-spell="tusks">Horns raised high, with no other sign before</dd>
   </dl></section>
   <nav><button id="prev">◀</button><button id="shut">Close the tome</button><button id="next">▶</button></nav>
 </dialog>
@@ -129,6 +139,16 @@ $("bookBtn").onclick=()=>$("book").showModal();
 $("shut").onclick=()=>$("book").close();
 $("prev").onclick=()=>turn(-1);
 $("next").onclick=()=>turn(1);
+
+// Signs stay blurred until performed once; remembered in this browser
+let found=[];
+try{found=JSON.parse(localStorage.getItem("foundSpells"))||[]}catch{}
+function reveal(spell){
+  document.querySelector(`[data-spell="${spell}"]`)?.classList.remove("hidden-sign");
+  if(!found.includes(spell)) found.push(spell);
+  try{localStorage.setItem("foundSpells",JSON.stringify(found))}catch{}
+}
+found.forEach(reveal);
 
 function setMax(on){
   $("stage").classList.toggle("max",on);
@@ -232,7 +252,7 @@ function frame(now){
   if(posing&&!casting&&now>readyAt) held+=dt; else held=0;
   if(held>=HOLD){
     held=0;
-    if(spell){armedUntil=0;chosen=spell;cast()}
+    if(spell){armedUntil=0;chosen=spell;reveal(spell);cast()}
     else{armedUntil=now+WINDOW;released=0;say("Crossed! Now show the second sign.")}
   }
   if(armed&&!held&&now>armedUntil){armedUntil=0;say("The sequence faded.")}
