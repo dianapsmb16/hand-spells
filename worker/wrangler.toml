@@ -1,1 +1,11 @@
+name = "spell-caster"
+main = "worker.js"
+compatibility_date = "2026-12-01"
 
+[ai]
+binding = "AI"
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
