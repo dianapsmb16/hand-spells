@@ -7,7 +7,6 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-  
 body{margin:0;padding:16px;background:#1b1530;color:#efe9ff;font:16px/1.45 Georgia,serif;display:flex;flex-wrap:wrap;gap:16px}
 #stage{position:relative;flex:2 1 480px;align-self:flex-start;border:3px double #9d86d9}
 canvas{display:block;width:100%}
@@ -20,7 +19,6 @@ label{display:block;margin:8px 0}
 #status{min-height:3em;color:#9fe8ff}
 </style>
 </head>
-  
 <body>
 <div id="gate"><div>
   <h1>Before you cast</h1>
@@ -36,7 +34,7 @@ label{display:block;margin:8px 0}
 <div id="stage"><canvas id="view" width="640" height="480"></canvas></div>
 <aside>
   <h1>Spellbook</h1>
-  <p>Hold the webshooter or longhorns pose until the ring fills.</p>
+  <p>Hold a peace sign, horns or crossed fingers until the ring fills.</p>
   <label>Spell<br><select id="spell">
     <option value="frost">Frost</option>
     <option value="stone">Stone</option>
@@ -110,11 +108,13 @@ function mirrored(target){
   target.drawImage(video,0,0,view.width,view.height); target.restore();
 }
 
+let under=null;
 async function cast(){
-  casting=true; result=null; say("Casting…");
+  casting=true; say("Casting…");
   const shot=document.createElement("canvas");
   shot.width=view.width; shot.height=view.height;
-  const s=shot.getContext("2d"); mirrored(s);
+  const s=shot.getContext("2d");
+  if(result) s.drawImage(result,0,0,shot.width,shot.height); else mirrored(s);
   const photo=shot.toDataURL("image/jpeg",0.85);
   try{
     let src;
@@ -135,7 +135,7 @@ async function cast(){
       src="data:image/jpeg;base64,"+data.image;
     }
     const img=new Image(); img.src=src; await img.decode();
-    result=img; revealAt=performance.now(); say("Spell landed.");
+    under=result; result=img; revealAt=performance.now(); say("Spell landed.");
   }catch(e){
     fizzleAt=performance.now();
     say("The spell fizzled: "+(e?.message||e?.error?.message||"the image service refused or failed"));
@@ -159,6 +159,7 @@ function frame(now){
   if(held>=HOLD){held=0;$("spell").value=sign;cast()}
 
   if(result){
+    if(under) ctx.drawImage(under,0,0,w,h);
     const t=Math.max(0,(now-revealAt)/1200), r=Math.min(t,1)*Math.hypot(cx,cy);
     ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.clip(); ctx.drawImage(result,0,0,w,h); ctx.restore();
     if(t<1) for(let i=0;i<3;i++) ring(cx,cy,Math.max(r-i*25,0),6-i*2,"#cfefff");
@@ -176,14 +177,14 @@ function frame(now){
   if($("debug").checked) for(const hand of hands) for(const p of hand){
     ctx.fillStyle=posing?"#7dff9a":"#ff9ad5"; ctx.fillRect((1-p.x)*w-3,p.y*h-3,6,6);
   }
-  requestAnimationFrame(frame);
-    if($("debug").checked){
+  if($("debug").checked){
     ctx.fillStyle="#fff"; ctx.font="16px monospace";
     ctx.fillText(`camera ${video.videoWidth}x${video.videoHeight}, canvas ${w}x${h}`,10,20);
   }
+  requestAnimationFrame(frame);
 }
 </script>
-  <div id="version" style="position:fixed;right:8px;bottom:6px;z-index:3;font:12px monospace;opacity:.7;pointer-events:none"></div>
+<div id="version" style="position:fixed;right:8px;bottom:6px;z-index:3;font:12px monospace;opacity:.7;pointer-events:none"></div>
 <script>
   document.getElementById("version").textContent =
     "v " + new Date(document.lastModified).toLocaleString();
