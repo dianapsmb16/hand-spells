@@ -6,7 +6,7 @@ const SPELLS = {
 };
 const RULES = "Keep the same face and pose.";
 // Pages allowed to call this Worker. Add your hosted game's origin here.
-const ORIGINS = ["http://localhost:8000"];
+const ORIGINS = ["http://localhost:8000","https://dianapsmb16.github.io"];
 
 export default {
   async fetch(request, env) {
