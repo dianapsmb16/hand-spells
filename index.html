@@ -143,7 +143,7 @@ function frame(now){
   if(held>=HOLD){held=0;cast()}
 
   if(result){
-    const t=(now-revealAt)/1200, r=Math.min(t,1)*Math.hypot(cx,cy);
+    const t=Math.max(0,(now-revealAt)/1200), r=Math.min(t,1)*Math.hypot(cx,cy);
     ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.clip(); ctx.drawImage(result,0,0,w,h); ctx.restore();
     if(t<1) for(let i=0;i<3;i++) ring(cx,cy,Math.max(r-i*25,0),6-i*2,"#cfefff");
   }
