@@ -177,6 +177,10 @@ function frame(now){
     ctx.fillStyle=posing?"#7dff9a":"#ff9ad5"; ctx.fillRect((1-p.x)*w-3,p.y*h-3,6,6);
   }
   requestAnimationFrame(frame);
+    if($("debug").checked){
+    ctx.fillStyle="#fff"; ctx.font="16px monospace";
+    ctx.fillText(`camera ${video.videoWidth}x${video.videoHeight}, canvas ${w}x${h}`,10,20);
+  }
 }
 </script>
   <div id="version" style="position:fixed;right:8px;bottom:6px;z-index:3;font:12px monospace;opacity:.7;pointer-events:none"></div>
