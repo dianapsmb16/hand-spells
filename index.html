@@ -7,6 +7,7 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
+  
 body{margin:0;padding:16px;background:#1b1530;color:#efe9ff;font:16px/1.45 Georgia,serif;display:flex;flex-wrap:wrap;gap:16px}
 #stage{position:relative;flex:2 1 480px;align-self:flex-start;border:3px double #9d86d9}
 canvas{display:block;width:100%}
@@ -19,6 +20,7 @@ label{display:block;margin:8px 0}
 #status{min-height:3em;color:#9fe8ff}
 </style>
 </head>
+  
 <body>
 <div id="gate"><div>
   <h1>Before you cast</h1>
@@ -164,6 +166,11 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
+</script>
+  <div id="version" style="position:fixed;right:8px;bottom:6px;z-index:3;font:12px monospace;opacity:.7;pointer-events:none"></div>
+<script>
+  document.getElementById("version").textContent =
+    "v " + new Date(document.lastModified).toLocaleString();
 </script>
 </body>
 </html>
