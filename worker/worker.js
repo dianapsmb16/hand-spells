@@ -19,7 +19,9 @@ const SPELLS = {
   cowgirl:`Transform the person into a beautiful, unmistakably feminine adult cowgirl with an attractive, glamorous Western aesthetic. Give her soft feminine facial features, beautifully styled hair, flattering makeup, defined lashes and glossy lips. Add a stylish brown cowboy hat. Dress her in a flattering fitted Western outfit, such as a tied plaid shirt, denim shorts or fitted jeans, a feminine belt and cowboy boots. Emphasize a defined waist and naturally feminine silhouette. Replace the background with a sunlit desert ranch, warm golden-hour lighting and authentic Western scenery. Give her a confident, charming, slightly flirtatious expression. Preserve recognizable facial identity.`
 };
 const RULES = "Keep the same general pose.";
-const feminineTransformation = `
+const GIRL_SPELLS = ["mtf", "bimbo", "goth", "witch", "bunny", "catgirl", "cowgirl"];
+// Your rule goes between the quotes
+const GIRLSPELLS = `
   Perform a complete feminine gender-presentation transformation.
   The final subject must be unmistakably an attractive adult woman,
   not an androgynous or masculine-looking person in feminine clothing.
@@ -57,7 +59,8 @@ export default {
       if (!prompt || !photo || typeof photo === "string" || photo.size > 500000) return reply({ error: "Bad request" }, 400);
 
       const form = new FormData();
-      form.append("prompt", prompt + RULES);
+      const extra = GIRL_SPELLS.includes(input.get("spell")) ? " " + GIRLSPELLS : "";
+      form.append("prompt", prompt + extra + RULES);
       form.append("input_image_0", photo, "photo.jpg");
       form.append("width", "640");
       form.append("height", "480");
