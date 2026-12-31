@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hand Movement Spells: transformation test</title>
-<script src="https://js.puter.com/v2/"></script>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -22,10 +21,12 @@ label{display:block;margin:8px 0}
 </head>
 <body>
 <div id="gate"><div>
-  <h1>Adults only (18+)</h1>
-  <p>This game uses your camera. A cast sends one still photo to an AI image service through Puter. Only cast on yourself, or with the permission of everyone in frame.</p>
+  <h1>Before you cast</h1>
+  <p>This game uses your camera. A cast sends one still photo to an AI image service on Cloudflare. Only cast on yourself, or with the permission of everyone in frame.</p>
+  <div id="age" hidden>
   <label>Your date of birth (YYYY-MM-DD)<br><input id="dob" placeholder="YYYY-MM-DD" inputmode="numeric"></label>
   <label><input type="checkbox" id="ok"> I am 18 or older and agree to the above</label>
+  </div>
   <button id="enter">Start camera</button>
   <p id="gateMsg"></p>
 </div></div>
@@ -35,21 +36,22 @@ label{display:block;margin:8px 0}
   <h1>Spellbook</h1>
   <p>Hold the webshooter or longhorns pose until the ring fills.</p>
   <label>Spell<br><select id="spell">
-    <option value="Add frost and drifting snow around the person, with cool blue magical light.">Frost</option>
-    <option value="Make the person look like a weathered stone statue, including their clothes.">Stone</option>
-    <option value="Repaint the whole photo as a soft storybook watercolor.">Watercolor</option>
+    <option value="frost">Frost</option>
+    <option value="stone">Stone</option>
+    <option value="watercolor">Watercolor</option>
   </select></label>
   <label><input type="checkbox" id="fake" checked> Practice mode (free, nothing is sent)</label>
   <label><input type="checkbox" id="debug"> Show hand tracking</label>
-  <button id="connect">Connect Puter for real casts</button>
   <button id="clear">Return to camera</button>
   <p id="status" role="status"></p>
 </aside>
 
 <script type="module">
 import {FilesetResolver,HandLandmarker} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-const MODEL="google/gemini-3.1-flash-lite-image";
-const RULES=" Keep the same face, pose, body shape and clothing coverage. Keep it PG: no nudity, gore or weapons.";
+// Your deployed Worker address
+const WORKER_URL="https://spell-caster.YOUR-SUBDOMAIN.workers.dev";
+// Off for testing. Set to true before anyone else plays.
+const AGE_GATE=false;
 const HOLD=800, COOLDOWN=5000;
 const $=id=>document.getElementById(id);
 const view=$("view"), ctx=view.getContext("2d");
@@ -58,13 +60,17 @@ video.playsInline=true; video.muted=true;
 let tracker, held=0, casting=false, readyAt=0, result=null, revealAt=0, fizzleAt=0;
 const say=t=>$("status").textContent=t;
 
+$("age").hidden=!AGE_GATE;
+
 $("enter").onclick=async()=>{
+  if(AGE_GATE){
   const m=$("dob").value.trim().match(/^(\d{4})-(\d\d)-(\d\d)$/);
   const limit=new Date(); limit.setFullYear(limit.getFullYear()-18);
   const born=m&&new Date(+m[1],m[2]-1,+m[3]);
   if(!born||born.getMonth()!==m[2]-1||+m[1]<1900) return $("gateMsg").textContent="Enter a real date as YYYY-MM-DD.";
   if(born>limit) return $("gateMsg").textContent="You need to be 18 or older to play.";
   if(!$("ok").checked) return $("gateMsg").textContent="Tick the box to continue.";
+  }
   $("gateMsg").textContent="Loading camera and hand tracking…";
   try{
     video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});
@@ -76,11 +82,6 @@ $("enter").onclick=async()=>{
   }catch(e){$("gateMsg").textContent="Couldn’t start: "+e.message+". Allow the camera and reload."}
 };
 
-// Sign-in opens a popup, so it has to come from a click, not a gesture
-$("connect").onclick=async()=>{
-  try{ if(!puter.auth.isSignedIn()) await puter.auth.signIn(); $("fake").checked=false; say("Puter connected. Casts are now real."); }
-  catch{ say("Puter didn’t connect. Allow popups and try again."); }
-};
 $("clear").onclick=()=>{result=null;say("")};
 
 // Index and pinky up, middle and ring down; thumb may be either way
@@ -107,9 +108,16 @@ async function cast(){
       s.filter="hue-rotate(160deg) saturate(1.8)"; s.drawImage(shot,0,0);
       src=shot.toDataURL();
     }else{
-      if(!puter.auth.isSignedIn()) throw new Error("connect Puter first");
-      const out=await puter.ai.txt2img($("spell").value+RULES,{model:MODEL,input_image:photo,input_image_mime_type:"image/jpeg"});
-      src=out.src;
+      const small=document.createElement("canvas"), k=Math.min(1,511/Math.max(shot.width,shot.height));
+      small.width=Math.floor(shot.width*k); small.height=Math.floor(shot.height*k);
+      small.getContext("2d").drawImage(shot,0,0,small.width,small.height);
+      const body=new FormData();
+      body.append("spell",$("spell").value);
+      body.append("photo",await new Promise(r=>small.toBlob(r,"image/jpeg",0.85)),"photo.jpg");
+      const res=await fetch(WORKER_URL,{method:"POST",body});
+      const data=await res.json();
+      if(!res.ok) throw new Error(data.error);
+      src="data:image/jpeg;base64,"+data.image;
     }
     const img=new Image(); img.src=src; await img.decode();
     result=img; revealAt=performance.now(); say("Spell landed.");
