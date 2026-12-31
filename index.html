@@ -99,7 +99,7 @@ function signOf(h){
     // Fingertip order compared with knuckle order, to spot a crossover
     const ux=(h[9].x-h[5].x)*a, uy=h[9].y-h[5].y;
     const spread=((h[12].x-h[8].x)*a*ux+(h[12].y-h[8].y)*uy)/(ux*ux+uy*uy);
-    if(spread<0.2) return "gender";
+    if(spread<0.2) return "mtf";
     if(spread>0.9) return "bimbo";
   }
   return null;
