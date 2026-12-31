@@ -1,4 +1,4 @@
-name = "hand-spells"
+name = "hand-spells" #name adjustment
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
