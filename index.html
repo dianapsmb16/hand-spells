@@ -23,12 +23,14 @@ dialog[open]{display:flex;flex-direction:column;align-items:center;gap:12px}
 </style>
 </head>
 <body>
-<div id="hint">Click to look around. Walk with WASD. Aim at the vanity and click. Esc frees the mouse.</div>
+<div id="hint">Click to look around. Walk with WASD. Aim at something and click to use it. Esc frees the mouse.</div>
 <div id="pad">
   <span></span><button data-k="KeyW" aria-label="Forward">▲</button><span></span>
   <button data-k="KeyA" aria-label="Left">◀</button><button data-k="KeyS" aria-label="Back">▼</button><button data-k="KeyD" aria-label="Right">▶</button>
 </div>
 <div id="cross"></div>
+<div id="prompt" style="position:fixed;left:0;right:0;top:calc(50% + 18px);text-align:center;pointer-events:none;color:#ffd76a;text-shadow:0 1px 4px #000" hidden></div>
+<div id="fade" style="position:fixed;inset:0;z-index:1;background:#000;opacity:0;pointer-events:none;transition:opacity 1.5s;display:grid;place-content:center">Time passes…</div>
 <div id="start">
   <h1>Before you enter</h1>
   <p>Your camera shows your reflection in the mirror and reads your hand signs.<br>Casting sends a still photo to an AI image service on Cloudflare.<br>Only cast with the permission of everyone in frame.</p>
@@ -52,7 +54,7 @@ scene.background=new THREE.Color("#1b1530");
 const camera=new THREE.PerspectiveCamera(70,1,.1,50);
 camera.position.set(0,1.6,3); camera.rotation.order="YXZ";
 
-scene.add(new THREE.HemisphereLight("#cdbfff","#3a2410",1.2));
+const sky=new THREE.HemisphereLight("#cdbfff","#3a2410",1.2); scene.add(sky);
 const lamp=new THREE.PointLight("#ffc46b",12); lamp.position.set(0,2.4,-3); scene.add(lamp);
 
 function box(w,h,d,color,x,y,z,parent=scene){
@@ -65,8 +67,34 @@ box(3,.02,4,"#6e1d12",0,.01,-1);
 box(10,3.5,.1,"#3d3163",0,1.75,-5); box(10,3.5,.1,"#3d3163",0,1.75,5);
 box(.1,3.5,10,"#342a57",-5,1.75,0); box(.1,3.5,10,"#342a57",5,1.75,0);
 // Furnishings
-box(2,.5,3,"#2b2350",-3.8,.25,2); box(2,.2,.8,"#f4e4bc",-3.8,.6,3);
-box(.6,2.4,2,"#4a2b18",4.6,1.2,-1);
+const group=(x,y,z,parent=scene)=>{const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g};
+// Bed
+const bed=group(-3.8,0,2);
+box(2,.5,3,"#2b2350",0,.25,0,bed); box(2,.2,.8,"#f4e4bc",0,.6,1,bed); box(2.1,1.3,.12,"#4a2b18",0,.65,1.56,bed);
+// Wardrobe: open-fronted case with two hinged doors and a cloak inside
+const wardrobe=group(4.6,0,-1);
+box(.06,2.4,2,"#3a2012",.27,1.2,0,wardrobe); box(.6,.08,2,"#4a2b18",0,2.36,0,wardrobe); box(.6,.08,2,"#4a2b18",0,.04,0,wardrobe);
+for(const z of [-.97,.97]) box(.6,2.4,.06,"#4a2b18",0,1.2,z,wardrobe);
+box(.04,.04,1.9,"#d4a94f",0,2,0,wardrobe); box(.2,1.3,.5,"#6e1d12",.05,1.3,-.3,wardrobe);
+const doors=[-1,1].map(side=>{
+  const hinge=group(-.3,0,side,wardrobe);
+  box(.06,2.3,.98,"#5a3420",0,1.2,-side*.49,hinge); box(.05,.14,.05,"#d4a94f",-.05,1.2,-side*.88,hinge);
+  return {hinge,side};
+});
+// Side table with a silver pocket watch on a chain
+const table=group(1.55,0,-4.45);
+box(.6,.06,.5,"#7a4a26",0,.75,0,table);
+for(const x of [-.25,.25]) for(const z of [-.2,.2]) box(.05,.72,.05,"#4a2b18",x,.36,z,table);
+const silver=new THREE.MeshStandardMaterial({color:"#dfe4ea",metalness:.6,roughness:.25});
+const watch=group(0,0,0,table);
+function piece(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);watch.add(m);return m}
+piece(new THREE.CylinderGeometry(.08,.08,.03,32),silver,-.08,.795,.06);
+piece(new THREE.CircleGeometry(.065,32),new THREE.MeshBasicMaterial({color:"#f8f4e8"}),-.08,.812,.06).rotation.x=-Math.PI/2;
+for(const [w,d,a] of [[.006,.045,0],[.035,.006,0]]) box(w,.002,d,"#222222",-.08+(w>d?.015:0),.814,.06-(d>w?.02:0),watch);
+for(let i=0;i<14;i++){ // chain links curling away from the crown
+  const link=piece(new THREE.TorusGeometry(.016,.004,8,16),silver,-.08+i*.022,.787,-.04-Math.sin(i/13*Math.PI)*.09+(i>9?(i-9)*.02:0));
+  link.rotation.set(-Math.PI/2+(i%2?.6:0),0,i*.2);
+}
 
 // Vanity
 const vanity=new THREE.Group(); vanity.position.set(0,0,-4.5); scene.add(vanity);
@@ -125,14 +153,43 @@ addEventListener("mousemove",e=>{
   camera.rotation.y-=e.movementX*.0022;
   camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x-e.movementY*.0022,-1.2,1.2);
 });
+// Things you can click
+const fade=document.getElementById("fade");
+let open=false, asleep=false, night=true;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// Address of the watch game; leave empty until it's ready
+const WATCH_GAME="";
+let holdingWatch=false;
+table.userData={name:"table",act(){
+  holdingWatch=!holdingWatch; watch.visible=!holdingWatch;
+  hint.textContent=holdingWatch?"You pick up the pocket watch.":"You set the watch down.";
+}};
+vanity.userData={name:"vanity",act(){
+  if(holdingWatch&&!WATCH_GAME) return void(hint.textContent="The watch stirs, but nothing happens yet.");
+  keys.clear(); document.exitPointerLock();
+  mirror.src=holdingWatch?WATCH_GAME:"vanity.html"; dialog.showModal();
+}};
+wardrobe.userData={name:"wardrobe",act(){open=!open}};
+bed.userData={name:"bed",async act(){
+  asleep=true; keys.clear(); fade.style.opacity=1;
+  await wait(2500);
+  night=!night;
+  sky.intensity=night?1.2:2.4; sky.color.set(night?"#cdbfff":"#fff1d6"); lamp.intensity=night?12:2;
+  await wait(500);
+  fade.style.opacity=0; hint.textContent=night?"Night has fallen.":"Morning comes.";
+  await wait(1500); asleep=false;
+}};
 const ray=new THREE.Raycaster(), el=renderer.domElement;
 let drag=null;
 function use(x,y){
+  if(asleep) return;
   ray.setFromCamera(new THREE.Vector2(x,y),camera);
   const hit=ray.intersectObjects(scene.children)[0];
-  if(!hit||hit.object.parent!==vanity) return;
-  if(hit.distance>3) return void(hint.textContent="Step closer to the vanity.");
-  keys.clear(); document.exitPointerLock(); mirror.src="vanity.html"; dialog.showModal();
+  let o=hit?.object;
+  while(o&&!o.userData.act) o=o.parent;
+  if(!o) return;
+  if(hit.distance>3) return void(hint.textContent=`Step closer to the ${o.userData.name}.`);
+  o.userData.act();
 }
 el.onpointerdown=e=>{
   if(e.pointerType==="mouse"){
@@ -161,17 +218,42 @@ function resize(){
 }
 addEventListener("resize",resize); resize();
 
+// Player height: call setHeight(eye height in metres) to change it
+const NORMAL=1.6, MIRROR_RANGE=[1.35,1.85];
+let height=NORMAL;
+function setHeight(h){height=h;camera.position.y=h}
+const prompt_=document.getElementById("prompt");
+// Show the prompt when something within reach is at the centre of the view
+function showPrompt(){
+  let o=null;
+  if(!dialog.open&&!asleep&&$("start").hidden){
+    ray.setFromCamera(new THREE.Vector2(0,0),camera);
+    const hit=ray.intersectObjects(scene.children)[0];
+    if(hit&&hit.distance<=3) for(o=hit.object;o&&!o.userData.act;o=o.parent);
+  }
+  prompt_.hidden=!o;
+  if(o) prompt_.textContent=matchMedia("(pointer:coarse)").matches?"Tap to interact":"Click to interact";
+}
 const clock=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.05);
+  showPrompt();
   if(dialog.open||!$("start").hidden) return;
+  for(const {hinge,side} of doors) hinge.rotation.y+=((open?side*1.9:0)-hinge.rotation.y)*Math.min(1,dt*6);
+  if(asleep) return void renderer.render(scene,camera);
   const on=(...k)=>k.some(c=>keys.has(c))?1:0;
   const f=on("KeyW","ArrowUp")-on("KeyS","ArrowDown"), s=on("KeyD","ArrowRight")-on("KeyA","ArrowLeft");
-  const a=camera.rotation.y, v=3*dt/(Math.hypot(f,s)||1), p=camera.position;
+  const a=camera.rotation.y, v=3*(height/NORMAL)*dt/(Math.hypot(f,s)||1), p=camera.position;
   p.x=THREE.MathUtils.clamp(p.x+(s*Math.cos(a)-f*Math.sin(a))*v,-4.4,4.4);
   p.z=THREE.MathUtils.clamp(p.z+(-s*Math.sin(a)-f*Math.cos(a))*v,-3.6,4.6);
   // The reflection clears as you get closer
-  if(reflection) reflection.material.opacity=.9*THREE.MathUtils.clamp((5-Math.hypot(p.x,p.z+4.8))/3,0,1);
+  if(reflection){
+    const dz=p.z+4.8;
+    // Within 45 degrees either side of straight ahead (90 in total), at a normal height
+    const inView=dz>0&&Math.abs(p.x)<=dz&&height>=MIRROR_RANGE[0]&&height<=MIRROR_RANGE[1];
+    const goal=inView?.9*THREE.MathUtils.clamp((5-Math.hypot(p.x,dz))/3,0,1):0;
+    reflection.material.opacity+=(goal-reflection.material.opacity)*Math.min(1,dt*8);
+  }
   renderer.render(scene,camera);
 });
 </script>
