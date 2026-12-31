@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hand Movement Spells: transformation test</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -17,9 +18,18 @@ label{display:block;margin:8px 0}
 #gate{position:fixed;inset:0;background:#1b1530;display:grid;place-content:center;padding:24px;z-index:2}
 #gate>div{max-width:420px}
 #status{min-height:3em;color:#9fe8ff}
-#full{position:absolute;top:8px;right:8px;opacity:.8}
+#full{position:absolute;top:8px;left:8px;opacity:.8}
 #stage.max{position:fixed;inset:0;z-index:1;border:0;background:#000}
 #stage.max canvas{width:100%;height:100%;object-fit:contain}
+#bookBtn{position:absolute;top:8px;right:8px;width:52px;height:52px;padding:6px;margin:0;background:#4a1f16;border:2px solid #d4a94f;border-radius:6px;cursor:pointer}
+#book{width:min(420px,92vw);max-height:90vh;padding:12px;background:#4a1f16;border:3px solid #d4a94f;border-radius:10px;color:#3a2410;font:18px/1.35 "IM Fell English",Georgia,serif}
+#book::backdrop{background:#000a}
+.page{padding:18px 22px;background:radial-gradient(ellipse at center,#f4e4bc 55%,#cfae72);border:4px double #7a5326;box-shadow:inset 0 0 28px #7a532688}
+.page h2{margin:0 0 8px;text-align:center;font:2rem "UnifrakturMaguntia",serif;color:#6e1d12;border-bottom:2px solid #7a5326}
+.page dt{margin-top:8px;font-size:1.2rem;color:#6e1d12}
+.page dd{margin:0;font-style:italic}
+#book nav{display:flex;justify-content:space-between;align-items:center;color:#f4e4bc;margin-top:8px}
+#book button{font-family:inherit;background:#f4e4bc;color:#3a2410;border:1px solid #d4a94f;border-radius:4px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -34,23 +44,27 @@ label{display:block;margin:8px 0}
   <p id="gateMsg"></p>
 </div></div>
 
-<div id="stage"><canvas id="view" width="640" height="480"></canvas><button id="full">Fullscreen</button></div>
+<div id="stage"><canvas id="view" width="640" height="480"></canvas><button id="full">Fullscreen</button>
+<button id="bookBtn" aria-label="Open spellbook"><svg viewBox="0 0 32 32" fill="none" stroke="#f4e4bc" stroke-width="2"><path d="M16 8C12 5 7 5 3 7v18c4-2 9-2 13 1 4-3 9-3 13-1V7c-4-2-9-2-13 1zv18"/></svg></button></div>
+
+<dialog id="book">
+  <section class="page"><h2>Maiden Magics</h2><p>Cross your fingers until the ring fills, then:</p><dl>
+    <dt>Gender Swap</dt><dd>Cross your fingers once more</dd>
+    <dt>Blonde Babe</dt><dd>Sign of peace</dd>
+    <dt>Goth</dt><dd>Horns raised high</dd>
+    <dt>Witch</dt><dd>A heart made with both hands</dd>
+    <dt>Bunny Girl</dt><dd>Peace signs with both hands</dd>
+    <dt>Cat Girl</dt><dd>A paw, all fingers bent</dd>
+    <dt>Cowgirl</dt><dd>Horns pointed down</dd>
+  </dl></section>
+  <section class="page" hidden><h2>Beastly Arts</h2><dl>
+    <dt>Tusks</dt><dd>Horns raised high, with no other sign before</dd>
+  </dl></section>
+  <nav><button id="prev">◀</button><button id="shut">Close the tome</button><button id="next">▶</button></nav>
+</dialog>
 <aside>
-  <h1>Spellbook</h1>
-  <p>Girl spells: hold crossed fingers until the ring fills, then hold the second sign. Horns alone casts Tusks.</p>
-  <label>Spell<br><select id="spell">
-    <option value="frost">Frost</option>
-    <option value="stone">Stone</option>
-    <option value="watercolor">Watercolor</option>
-    <option value="bimbo">Blonde Babe</option>
-    <option value="tusks">Tusks</option>
-    <option value="mtf">Gender Swap</option>
-    <option value="goth">Goth</option>
-    <option value="witch">Witch</option>
-    <option value="bunny">Bunny Girl</option>
-    <option value="catgirl">Cat Girl</option>
-    <option value="cowgirl">Cowgirl</option>
-  </select></label>
+  <h1>Casting</h1>
+  <p>Open the spellbook on the camera to learn the signs.</p>
   <label><input type="checkbox" id="fake" checked> Practice mode (free, nothing is sent)</label>
   <label><input type="checkbox" id="debug"> Show hand tracking</label>
   <button id="clear">Return to camera</button>
@@ -96,7 +110,18 @@ $("enter").onclick=async()=>{
 };
 
 $("clear").onclick=()=>{result=null;say("")};
-  
+
+const pages=[...document.querySelectorAll(".page")];
+let page=0;
+function turn(step){
+  page=(page+step+pages.length)%pages.length;
+  pages.forEach((el,i)=>el.hidden=i!==page);
+}
+$("bookBtn").onclick=()=>$("book").showModal();
+$("shut").onclick=()=>$("book").close();
+$("prev").onclick=()=>turn(-1);
+$("next").onclick=()=>turn(1);
+
 function setMax(on){
   $("stage").classList.toggle("max",on);
   $("full").textContent=on?"Exit fullscreen":"Fullscreen";
@@ -107,9 +132,8 @@ $("full").onclick=()=>{
   if(on) $("stage").requestFullscreen?.().catch(()=>{});
   else if(document.fullscreenElement) document.exitFullscreen();
 };
-// Keeps the button right when you leave with Esc
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)setMax(false)});
-  
+
 // Names the sign made by one hand, or null
 function handSign(h){
   const a=view.width/view.height;
@@ -146,7 +170,7 @@ function mirrored(target){
   target.drawImage(video,0,0,view.width,view.height); target.restore();
 }
 
-let under=null;
+let under=null, chosen="";
 async function cast(){
   casting=true; say("Casting…");
   const shot=document.createElement("canvas");
@@ -165,7 +189,7 @@ async function cast(){
       small.width=Math.floor(shot.width*k); small.height=Math.floor(shot.height*k);
       small.getContext("2d").drawImage(shot,0,0,small.width,small.height);
       const body=new FormData();
-      body.append("spell",$("spell").value);
+      body.append("spell",chosen);
       body.append("photo",await new Promise(r=>small.toBlob(r,"image/jpeg",0.85)),"photo.jpg");
       const res=await fetch(WORKER_URL,{method:"POST",body});
       const data=await res.json();
@@ -200,7 +224,7 @@ function frame(now){
   if(posing&&!casting&&now>readyAt) held+=dt; else held=0;
   if(held>=HOLD){
     held=0;
-    if(spell){armedUntil=0;$("spell").value=spell;cast()}
+    if(spell){armedUntil=0;chosen=spell;cast()}
     else{armedUntil=now+WINDOW;released=0;say("Crossed! Now show the second sign.")}
   }
   if(armed&&!held&&now>armedUntil){armedUntil=0;say("The sequence faded.")}
@@ -227,7 +251,8 @@ function frame(now){
   }
   if($("debug").checked){
     ctx.fillStyle="#fff"; ctx.font="16px monospace";
-    ctx.fillText(`camera ${video.videoWidth}x${video.videoHeight}, canvas ${w}x${h}`,10,20);
+    ctx.fillText(`camera ${video.videoWidth}x${video.videoHeight}, canvas ${w}x${h}`,10,h-30);
+    ctx.fillText(`hands found: ${hands.length}`,10,h-10);
   }
   requestAnimationFrame(frame);
 }
