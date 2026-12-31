@@ -62,7 +62,7 @@ const $=id=>document.getElementById(id);
 const view=$("view"), ctx=view.getContext("2d");
 const video=document.createElement("video");
 video.playsInline=true; video.muted=true;
-let tracker, held=0, casting=false, readyAt=0, result=null, revealAt=0, fizzleAt=0;
+let tracker, held=0, heldSign=null, casting=false, readyAt=0, result=null, revealAt=0, fizzleAt=0;
 const say=t=>$("status").textContent=t;
 
 $("age").hidden=!AGE_GATE;
@@ -89,10 +89,20 @@ $("enter").onclick=async()=>{
 
 $("clear").onclick=()=>{result=null;say("")};
 
-// Index and pinky up, middle and ring down; thumb may be either way
-function isPose(h){
-  const d=i=>Math.hypot(h[i].x-h[0].x,h[i].y-h[0].y);
-  return d(8)>d(6)*1.15 && d(20)>d(18)*1.15 && d(12)<d(10)*1.05 && d(16)<d(14)*1.05;
+// Returns the spell for a hand sign, or null
+function signOf(h){
+  const a=view.width/view.height;
+  const d=(i,j=0)=>Math.hypot((h[i].x-h[j].x)*a,h[i].y-h[j].y);
+  const up=i=>d(i)>d(i-2)*1.1, down=i=>d(i)<d(i-2)*1.05;
+  if(up(8)&&up(20)&&down(12)&&down(16)) return "tusks";
+  if(up(8)&&up(12)&&down(16)&&down(20)){
+    // Fingertip order compared with knuckle order, to spot a crossover
+    const ux=(h[9].x-h[5].x)*a, uy=h[9].y-h[5].y;
+    const spread=((h[12].x-h[8].x)*a*ux+(h[12].y-h[8].y)*uy)/(ux*ux+uy*uy);
+    if(spread<0.2) return "gender";
+    if(spread>0.9) return "bimbo";
+  }
+  return null;
 }
 
 function mirrored(target){
@@ -143,9 +153,10 @@ function frame(now){
   const w=view.width,h=view.height,cx=w/2,cy=h/2;
   mirrored(ctx);
   const hands=tracker.detectForVideo(video,now).landmarks;
-  const posing=hands.some(isPose);
+  const sign=hands.map(signOf).find(Boolean), posing=!!sign;
+  if(sign!==heldSign){held=0;heldSign=sign}
   if(posing&&!casting&&now>readyAt) held+=dt; else held=0;
-  if(held>=HOLD){held=0;cast()}
+  if(held>=HOLD){held=0;$("spell").value=sign;cast()}
 
   if(result){
     const t=Math.max(0,(now-revealAt)/1200), r=Math.min(t,1)*Math.hypot(cx,cy);
