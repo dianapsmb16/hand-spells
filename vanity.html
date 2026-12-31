@@ -66,13 +66,13 @@ input[type=checkbox]{accent-color:#d4a94f}
 
 <dialog id="book">
   <section class="page"><h2>Maiden Magics</h2><p>Cross your fingers until the ring fills, then:</p><dl>
-    <dt>Gender Swap</dt><dd>Cross your fingers once more</dd>
-    <dt>Blonde Babe</dt><dd>Sign of peace</dd>
-    <dt>Goth</dt><dd>Rock on</dd>
-    <dt>Witch</dt><dd>A heart made with both hands</dd>
-    <dt>Bunny Girl</dt><dd>Peace signs with both hands</dd>
-    <dt>Cat Girl</dt><dd>A paw, all fingers bent</dd>
-    <dt>Cowgirl</dt><dd>Horns pointed down</dd>
+    <dt>Gender Swap</dt><dd class="hidden-sign" data-spell="mtf">Cross your fingers once more</dd>
+    <dt>Blonde Babe</dt><dd class="hidden-sign" data-spell="bimbo">Sign of peace</dd>
+    <dt>Goth</dt><dd class="hidden-sign" data-spell="goth">Rock on</dd>
+    <dt>Witch</dt><dd class="hidden-sign" data-spell="witch">A heart made with both hands</dd>
+    <dt>Bunny Girl</dt><dd class="hidden-sign" data-spell="bunny">Peace signs with both hands</dd>
+    <dt>Cat Girl</dt><dd class="hidden-sign" data-spell="catgirl">A paw, all fingers bent</dd>
+    <dt>Cowgirl</dt><dd class="hidden-sign" data-spell="cowgirl">Horns pointed down</dd>
   </dl></section>
   <section class="page" hidden><h2>Beastly Arts</h2><dl>
     <dt>Tusks</dt><dd class="hidden-sign" data-spell="tusks">Horns raised high, with no other sign before</dd>
@@ -94,7 +94,9 @@ input[type=checkbox]{accent-color:#d4a94f}
 import {FilesetResolver,HandLandmarker} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 // Your deployed Worker address
 const WORKER_URL="https://hand-spells.dianapsmb16.workers.dev/";
-const AGE_GATE=true;
+// Skipped if the room's start screen was already passed
+let passed=false; try{passed=sessionStorage.getItem("adult")==="yes"}catch{}
+const AGE_GATE=!passed;
 const HOLD=800, COOLDOWN=5000, WINDOW=5000;
 // Second sign after crossed fingers -> spell
 const GIRL={crossed:"mtf", peace:"bimbo", horns:"goth", heart:"witch", twoPeace:"bunny", paw:"catgirl", hornsDown:"cowgirl"};
@@ -284,6 +286,7 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
+if(passed) $("enter").click();
 </script>
 <div id="version" style="position:fixed;right:8px;bottom:6px;z-index:3;font:12px monospace;opacity:.7;pointer-events:none"></div>
 <script>
@@ -292,3 +295,4 @@ function frame(now){
 </script>
 </body>
 </html>
+
