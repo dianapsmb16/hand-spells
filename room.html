@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand Movement Spells: the chamber</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1530;color:#f4e4bc;font:18px/1.4 "IM Fell English",Georgia,serif}
+canvas{display:block;touch-action:none}
+#hint{position:fixed;top:12px;left:12px;right:12px;text-align:center;pointer-events:none;text-shadow:0 1px 4px #000}
+#pad{position:fixed;left:12px;bottom:12px;display:grid;grid-template-columns:repeat(3,52px);gap:6px}
+button{font:inherit;min-height:48px;background:#4a1f16;color:#f4e4bc;border:2px solid #d4a94f;border-radius:6px;cursor:pointer;touch-action:none}
+dialog{width:min(1000px,94vw);padding:12px;background:#4a1f16;color:#f4e4bc;border:3px solid #d4a94f;border-radius:10px;text-align:center}
+dialog::backdrop{background:#000b}
+#mirror{display:block;width:100%;height:min(720px,72vh);border:0;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div id="hint">Walk with WASD or arrows. Drag to look. Click the vanity when you’re close.</div>
+<div id="pad">
+  <span></span><button data-k="KeyW" aria-label="Forward">▲</button><span></span>
+  <button data-k="KeyA" aria-label="Left">◀</button><button data-k="KeyS" aria-label="Back">▼</button><button data-k="KeyD" aria-label="Right">▶</button>
+</div>
+<dialog id="vanity">
+  <iframe id="mirror" title="The vanity mirror" allow="camera; fullscreen"></iframe>
+  <form method="dialog"><button>Step away</button></form>
+</dialog>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color("#1b1530");
+const camera=new THREE.PerspectiveCamera(70,1,.1,50);
+camera.position.set(0,1.6,3); camera.rotation.order="YXZ";
+
+scene.add(new THREE.HemisphereLight("#cdbfff","#3a2410",1.2));
+const lamp=new THREE.PointLight("#ffc46b",12); lamp.position.set(0,2.4,-3); scene.add(lamp);
+
+function box(w,h,d,color,x,y,z,parent=scene){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color}));
+  m.position.set(x,y,z); parent.add(m); return m;
+}
+// Room: floorboards, rug and walls
+for(let i=0;i<10;i++) box(.98,.1,10,i%2?"#5a3a24":"#654229",i-4.5,-.05,0);
+box(3,.02,4,"#6e1d12",0,.01,-1);
+box(10,3.5,.1,"#3d3163",0,1.75,-5); box(10,3.5,.1,"#3d3163",0,1.75,5);
+box(.1,3.5,10,"#342a57",-5,1.75,0); box(.1,3.5,10,"#342a57",5,1.75,0);
+// Furnishings
+box(2,.5,3,"#2b2350",-3.8,.25,2); box(2,.2,.8,"#f4e4bc",-3.8,.6,3);
+box(.6,2.4,2,"#4a2b18",4.6,1.2,-1);
+
+// Vanity
+const vanity=new THREE.Group(); vanity.position.set(0,0,-4.5); scene.add(vanity);
+box(1.8,.12,.7,"#7a4a26",0,.85,0,vanity);
+box(.5,.25,.65,"#683d1f",-.6,.66,0,vanity); box(.5,.25,.65,"#683d1f",.6,.66,0,vanity);
+for(const x of [-.82,.82]) for(const z of [-.28,.28]) box(.08,.8,.08,"#4a2b18",x,.4,z,vanity);
+const frame=new THREE.Mesh(new THREE.CircleGeometry(.62,48),new THREE.MeshStandardMaterial({color:"#d4a94f",metalness:.5,roughness:.4}));
+frame.position.set(0,1.65,-.3); frame.scale.y=1.25; vanity.add(frame);
+const glass=new THREE.Mesh(new THREE.CircleGeometry(.54,48),new THREE.MeshBasicMaterial({color:"#8fa8d9"}));
+glass.position.set(0,1.65,-.29); glass.scale.y=1.25; vanity.add(glass);
+for(const x of [-.65,.65]){ box(.05,.25,.05,"#f4e4bc",x,1.04,0,vanity); box(.07,.09,.07,"#ffd76a",x,1.21,0,vanity); }
+
+const dialog=document.getElementById("vanity"), hint=document.getElementById("hint");
+const keys=new Set();
+addEventListener("keydown",e=>keys.add(e.code));
+addEventListener("keyup",e=>keys.delete(e.code));
+addEventListener("blur",()=>keys.clear());
+for(const b of document.querySelectorAll("[data-k]")){
+  b.onpointerdown=()=>keys.add(b.dataset.k);
+  b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys.delete(b.dataset.k);
+}
+
+const mirror=document.getElementById("mirror");
+// Blanking the frame on close shuts off the camera
+dialog.onclose=()=>mirror.src="about:blank";
+const ray=new THREE.Raycaster(), el=renderer.domElement;
+let drag=null;
+el.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,moved:0};el.setPointerCapture(e.pointerId)};
+el.onpointermove=e=>{
+  if(!drag) return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  drag.moved+=Math.abs(dx)+Math.abs(dy); drag.x=e.clientX; drag.y=e.clientY;
+  camera.rotation.y+=dx*.004;
+  camera.rotation.x=THREE.MathUtils.clamp(camera.rotation.x+dy*.004,-1,1);
+};
+el.onpointercancel=()=>drag=null;
+el.onpointerup=e=>{
+  const click=drag&&drag.moved<8; drag=null;
+  if(!click) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
+  const hit=ray.intersectObjects(scene.children)[0];
+  if(!hit||hit.object.parent!==vanity) return;
+  if(hit.distance>3) return void(hint.textContent="Step closer to the vanity.");
+  keys.clear(); mirror.src="index.html"; dialog.showModal();
+};
+
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener("resize",resize); resize();
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05);
+  if(dialog.open) return;
+  const on=(...k)=>k.some(c=>keys.has(c))?1:0;
+  const f=on("KeyW","ArrowUp")-on("KeyS","ArrowDown"), s=on("KeyD","ArrowRight")-on("KeyA","ArrowLeft");
+  const a=camera.rotation.y, v=3*dt/(Math.hypot(f,s)||1), p=camera.position;
+  p.x=THREE.MathUtils.clamp(p.x+(s*Math.cos(a)-f*Math.sin(a))*v,-4.4,4.4);
+  p.z=THREE.MathUtils.clamp(p.z+(-s*Math.sin(a)-f*Math.cos(a))*v,-3.6,4.6);
+  renderer.render(scene,camera);
+});
+</script>
+</body>
+</html>
